@@ -1,0 +1,88 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Compare Predictions - Crypto LSTM</title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    <style>
+        .dashboard-layout { display: flex; min-height: 100vh; }
+        .sidebar { width: 280px; background: var(--bg-card); border-right: 1px solid var(--border-color); padding: 30px 0; position: fixed; height: 100vh; overflow-y: auto; }
+        .sidebar-header { padding: 0 30px 30px; border-bottom: 1px solid var(--border-color); }
+        .sidebar-header h2 { font-size: 1.5rem; margin-bottom: 5px; background: var(--gradient-cyber); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .sidebar-menu { padding: 20px 0; }
+        .menu-item { display: flex; align-items: center; gap: 15px; padding: 15px 30px; color: var(--text-secondary); text-decoration: none; transition: all 0.3s ease; border-left: 3px solid transparent; }
+        .menu-item:hover, .menu-item.active { background: var(--bg-hover); color: var(--accent-cyan); border-left-color: var(--accent-cyan); }
+        .main-content { flex: 1; margin-left: 280px; padding: 30px; }
+        .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px; padding-bottom: 20px; border-bottom: 1px solid var(--border-color); }
+        .user-avatar { width: 45px; height: 45px; border-radius: 50%; background: var(--gradient-cyber); display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--text-primary); }
+        .comparison-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 30px; }
+        .compare-card { background: linear-gradient(135deg, rgba(0,255,255,0.05), rgba(128,0,255,0.05)); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 25px; position: relative; overflow: hidden; }
+        .compare-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--gradient-cyber); }
+        @media (max-width: 768px) { .sidebar { display: none; } .main-content { margin-left: 0; } }
+    </style>
+</head>
+<body>
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>🚀 CRYPTO LSTM</h2>
+                <p style="font-size: 0.85rem; color: var(--text-muted);">AI Price Prediction</p>
+            </div>
+            <nav class="sidebar-menu">
+                <a href="{% url 'predictor:dashboard' %}" class="menu-item"><span>📊</span><span>Dashboard</span></a>
+                <a href="{% url 'predictor:history' %}" class="menu-item"><span>📈</span><span>History</span></a>
+                <a href="{% url 'predictor:compare' %}" class="menu-item active"><span>🔄</span><span>Compare</span></a>
+                <a href="{% url 'predictor:upload_data' %}" class="menu-item"><span>📤</span><span>Upload Data</span></a>
+                <a href="{% url 'predictor:datasets' %}" class="menu-item"><span>💾</span><span>Datasets</span></a>
+                <a href="{% url 'predictor:logout' %}" class="menu-item"><span>🚪</span><span>Logout</span></a>
+            </nav>
+        </aside>
+        
+        <main class="main-content">
+            <div class="topbar">
+                <h1>🔄 Compare Predictions</h1>
+                <div style="display: flex; align-items: center; gap: 15px;">
+                    <div class="user-avatar">{{ user.username|slice:":1"|upper }}</div>
+                    <span style="color: var(--text-primary);">{{ user.username }}</span>
+                </div>
+            </div>
+            
+            <div style="margin-bottom: 30px;">
+                <p style="color: var(--text-secondary);">Compare performance across different cryptocurrencies and time periods</p>
+            </div>
+            
+            {% if predictions %}
+            <div class="comparison-grid">
+                {% for prediction in predictions %}
+                <div class="compare-card">
+                    <h3 style="font-size: 1.5rem; margin-bottom: 15px; color: var(--text-primary);">{{ prediction.ticker }}</h3>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;">
+                        <div>
+                            <p style="color: var(--text-muted); font-size: 0.85rem;">RMSE</p>
+                            <p style="color: var(--accent-cyan); font-size: 1.3rem; font-weight: 600;">${{ prediction.rmse|floatformat:2 }}</p>
+                        </div>
+                        <div>
+                            <p style="color: var(--text-muted); font-size: 0.85rem;">MAE</p>
+                            <p style="color: var(--accent-purple); font-size: 1.3rem; font-weight: 600;">${{ prediction.mae|floatformat:2 }}</p>
+                        </div>
+                    </div>
+                    <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 15px;">
+                        {{ prediction.created_at|date:"M d, Y - H:i" }}
+                    </p>
+                    <a href="{% url 'predictor:prediction_detail' pk=prediction.pk %}" class="btn btn-secondary btn-sm">View Details</a>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="card">
+                <p style="text-align: center; color: var(--text-muted); padding: 60px;">
+                    No predictions to compare yet. Create at least 2 predictions to use this feature.
+                </p>
+            </div>
+            {% endif %}
+        </main>
+    </div>
+</body>
+</html>

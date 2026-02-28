@@ -1,0 +1,180 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Upload Data - Crypto LSTM</title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    <style>
+        .dashboard-layout {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 280px;
+            background: var(--bg-card);
+            border-right: 1px solid var(--border-color);
+            padding: 30px 0;
+            position: fixed;
+            height: 100vh;
+        }
+
+        .sidebar-header {
+            padding: 0 30px 30px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .sidebar-header h2 {
+            font-size: 1.5rem;
+            background: var(--gradient-cyber);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .menu-item {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 15px 30px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            transition: all 0.3s;
+            border-left: 3px solid transparent;
+        }
+
+        .menu-item:hover,
+        .menu-item.active {
+            background: var(--bg-hover);
+            color: var(--accent-cyan);
+            border-left-color: var(--accent-cyan);
+        }
+
+        .main-content {
+            flex: 1;
+            margin-left: 280px;
+            padding: 30px;
+        }
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 40px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .user-avatar {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            background: var(--gradient-cyber);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+        }
+
+        .upload-zone {
+            border: 2px dashed var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 60px 40px;
+            text-align: center;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .upload-zone:hover {
+            border-color: var(--accent-cyan);
+            background: var(--bg-hover);
+        }
+
+        .upload-icon {
+            font-size: 4rem;
+            margin-bottom: 20px;
+            background: var(--gradient-cyber);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        @media (max-width: 768px) {
+            .sidebar {
+                display: none;
+            }
+
+            .main-content {
+                margin-left: 0;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>🚀 CRYPTO LSTM</h2>
+                <p style="font-size: 0.85rem; color: var(--text-muted);">AI Price Prediction</p>
+            </div>
+            <nav style="padding: 20px 0;">
+                <a href="{% url 'predictor:dashboard' %}" class="menu-item"><span>📊</span><span>Dashboard</span></a>
+                <a href="{% url 'predictor:history' %}" class="menu-item"><span>📈</span><span>History</span></a>
+                <a href="{% url 'predictor:upload_data' %}" class="menu-item active"><span>📤</span><span>Upload
+                        Data</span></a>
+                <a href="{% url 'predictor:datasets' %}" class="menu-item"><span>💾</span><span>Datasets</span></a>
+                <a href="{% url 'predictor:logout' %}" class="menu-item"><span>🚪</span><span>Logout</span></a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <div class="topbar">
+                <h1>Upload Dataset</h1>
+                <div style="display: flex; align-items: center; gap: 15px;">
+                    <div class="user-avatar">{{ user.username|slice:":1"|upper }}</div>
+                    <span style="color: var(--text-primary);">{{ user.username }}</span>
+                </div>
+            </div>
+
+            <div class="card">
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <div class="upload-zone" onclick="document.getElementById('file-input').click()">
+                        <div class="upload-icon">📁</div>
+                        <h3 style="margin-bottom: 10px;">Drop your CSV file here</h3>
+                        <p style="color: var(--text-secondary); margin-bottom: 20px;">or click to browse</p>
+                        <input type="file" id="file-input" name="csv_file" accept=".csv" style="display: none;"
+                            required>
+                        <span class="badge badge-info">Max 10MB</span>
+                    </div>
+
+                    <div style="margin-top: 30px;">
+                        <h3 style="margin-bottom: 15px;">Required CSV Format:</h3>
+                        <div
+                            style="background: var(--bg-secondary); padding: 20px; border-radius: var(--radius-md); font-family: monospace; font-size: 0.9rem;">
+                            <div style="color: var(--accent-cyan);">Date,Open,High,Low,Close,Volume</div>
+                            <div style="color: var(--text-secondary);">2024-01-01,100.5,105.2,99.8,103.4,1000000</div>
+                            <div style="color: var(--text-secondary);">2024-01-02,103.4,108.1,102.5,106.8,1200000</div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100" style="margin-top: 30px;">
+                        Upload Dataset
+                    </button>
+                </form>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        document.getElementById('file-input').addEventListener('change', function (e) {
+            if (e.target.files.length > 0) {
+                document.querySelector('.upload-zone h3').textContent = e.target.files[0].name;
+            }
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,241 @@
+{% load static %}
+{% load custom_filters %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prediction Details - {{ prediction.ticker }}</title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    <style>
+        .dashboard-layout { display: flex; min-height: 100vh; }
+        .sidebar { width: 280px; background: var(--bg-card); border-right: 1px solid var(--border-color); padding: 30px 0; position: fixed; height: 100vh; overflow-y: auto; }
+        .sidebar-header { padding: 0 30px 30px; border-bottom: 1px solid var(--border-color); }
+        .sidebar-header h2 { font-size: 1.5rem; margin-bottom: 5px; background: var(--gradient-cyber); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .sidebar-menu { padding: 20px 0; }
+        .menu-item { display: flex; align-items: center; gap: 15px; padding: 15px 30px; color: var(--text-secondary); text-decoration: none; transition: all 0.3s ease; border-left: 3px solid transparent; }
+        .menu-item:hover, .menu-item.active { background: var(--bg-hover); color: var(--accent-cyan); border-left-color: var(--accent-cyan); }
+        .main-content { flex: 1; margin-left: 280px; padding: 30px; }
+        .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px; padding-bottom: 20px; border-bottom: 1px solid var(--border-color); }
+        .user-avatar { width: 45px; height: 45px; border-radius: 50%; background: var(--gradient-cyber); display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--text-primary); }
+        .prediction-image { width: 100%; border-radius: var(--radius-md); margin-top: 20px; }
+        @media (max-width: 768px) { .sidebar { display: none; } .main-content { margin-left: 0; } }
+    </style>
+</head>
+<body>
+    <div class="dashboard-layout">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>🚀 CRYPTO LSTM</h2>
+                <p style="font-size: 0.85rem; color: var(--text-muted);">AI Price Prediction</p>
+            </div>
+            
+            <nav class="sidebar-menu">
+                <a href="{% url 'predictor:dashboard' %}" class="menu-item">
+                    <span>📊</span><span>Dashboard</span>
+                </a>
+                <a href="{% url 'predictor:history' %}" class="menu-item active">
+                    <span>📈</span><span>History</span>
+                </a>
+                <a href="{% url 'predictor:compare' %}" class="menu-item">
+                    <span>🔄</span><span>Compare</span>
+                </a>
+                <a href="{% url 'predictor:upload_data' %}" class="menu-item">
+                    <span>📤</span><span>Upload Data</span>
+                </a>
+                <a href="{% url 'predictor:datasets' %}" class="menu-item">
+                    <span>💾</span><span>Datasets</span>
+                </a>
+                <a href="{% url 'predictor:logout' %}" class="menu-item">
+                    <span>🚪</span><span>Logout</span>
+                </a>
+            </nav>
+        </aside>
+        
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Topbar -->
+            <div class="topbar">
+                <h1>🎯 Prediction Details</h1>
+                <div style="display: flex; align-items: center; gap: 15px;">
+                    <div class="user-avatar">{{ user.username|slice:":1"|upper }}</div>
+                    <span style="color: var(--text-primary);">{{ user.username }}</span>
+                </div>
+            </div>
+            
+            <!-- Prediction Info -->
+            <div class="card" style="margin-bottom: 30px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+                    <h2 style="font-size: 1.8rem;">💰 {{ prediction.ticker }}</h2>
+                    <span class="badge badge-success">✅ Completed</span>
+                </div>
+                
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon primary">📅</div>
+                        <div class="stat-value">{{ prediction.created_at|date:"M d, Y" }}</div>
+                        <div class="stat-label">Prediction Date</div>
+                    </div>
+                    
+                    <div class="stat-card" title="Root Mean Square Error - Lower is better">
+                        <div class="stat-icon success">🎯</div>
+                        <div class="stat-value">${{ prediction.rmse|floatformat:2 }}</div>
+                        <div class="stat-label">RMSE</div>
+                        <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 5px;">Root Mean Square Error</div>
+                    </div>
+                    
+                    <div class="stat-card" title="Mean Absolute Error - Lower is better">
+                        <div class="stat-icon warning">📉</div>
+                        <div class="stat-value">${{ prediction.mae|floatformat:2 }}</div>
+                        <div class="stat-label">MAE</div>
+                        <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 5px;">Mean Absolute Error</div>
+                    </div>
+                    
+                    <div class="stat-card">
+                        <div class="stat-icon info">💰</div>
+                        <div class="stat-value">{{ prediction.ticker }}</div>
+                        <div class="stat-label">Cryptocurrency</div>
+                    </div>
+                </div>
+                
+                <!-- Metrics Explanation -->
+                <div style="margin-top: 30px; padding: 20px; background: var(--bg-primary); border-radius: var(--radius-md); border-left: 4px solid var(--accent-cyan);">
+                    <h3 style="color: var(--accent-cyan); margin-bottom: 15px; font-size: 1.1rem;">📊 Understanding Metrics</h3>
+                    <div style="display: grid; gap: 15px;">
+                        <div>
+                            <strong style="color: var(--text-primary);">RMSE (Root Mean Square Error):</strong>
+                            <p style="color: var(--text-secondary); margin: 5px 0 0 0;">
+                                Measures the average magnitude of prediction errors. It gives more weight to larger errors, 
+                                making it sensitive to outliers. Lower values indicate better model performance.
+                            </p>
+                        </div>
+                        <div>
+                            <strong style="color: var(--text-primary);">MAE (Mean Absolute Error):</strong>
+                            <p style="color: var(--text-secondary); margin: 5px 0 0 0;">
+                                Represents the average absolute difference between predicted and actual values. 
+                                It treats all errors equally and is easier to interpret. Lower values mean higher accuracy.
+                            </p>
+                        </div>
+                        <div style="padding: 10px; background: rgba(0, 255, 255, 0.1); border-radius: var(--radius-sm);">
+                            <strong style="color: var(--accent-cyan);">💡 Interpretation:</strong>
+                            <p style="color: var(--text-secondary); margin: 5px 0 0 0;">
+                                For your prediction: RMSE of ${{ prediction.rmse|floatformat:2 }} means the model's predictions 
+                                are off by approximately ${{ prediction.rmse|floatformat:2 }} on average. 
+                                MAE of ${{ prediction.mae|floatformat:2 }} indicates the typical error magnitude.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Prediction Chart -->
+            <div class="card" style="margin-bottom: 30px;">
+                <h2 style="font-size: 1.5rem; margin-bottom: 20px;">📈 Prediction Visualization</h2>
+                
+                {% if prediction.chart_image %}
+                    <div style="background: var(--bg-primary); padding: 20px; border-radius: var(--radius-md);">
+                        <img src="{{ prediction.chart_image.url }}" alt="Prediction Chart" 
+                             style="width: 100%; height: auto; border-radius: var(--radius-md); display: block;"
+                             onerror="this.parentElement.innerHTML='<p style=\'text-align: center; color: var(--text-secondary); padding: 40px;\'>Chart failed to load. Path: {{ prediction.chart_image.url }}</p>'">
+                    </div>
+                {% else %}
+                    <p style="text-align: center; padding: 40px; color: var(--text-secondary);">
+                        No visualization available. Chart image not generated.
+                    </p>
+                {% endif %}
+            </div>
+            
+            <!-- Future Predictions (Next 7 Days) -->
+            {% if prediction.future_predictions %}
+            <div class="card" style="margin-bottom: 30px;">
+                <h2 style="font-size: 1.5rem; margin-bottom: 20px;">🔮 Next 7 Days Forecast</h2>
+                <div style="background: var(--bg-primary); padding: 20px; border-radius: var(--radius-md);">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px;">
+                        {% for i in "0123456"|make_list %}
+                        {% with idx=forloop.counter0 %}
+                        <div style="background: var(--bg-card); padding: 15px; border-radius: var(--radius-sm); border-left: 3px solid var(--accent-cyan);">
+                            <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 5px;">
+                                {{ prediction.future_predictions.dates|index:idx }}
+                            </div>
+                            <div style="font-size: 1.3rem; font-weight: 600; color: var(--accent-cyan);">
+                                ${{ prediction.future_predictions.predictions|index:idx|floatformat:2 }}
+                            </div>
+                        </div>
+                        {% endwith %}
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+            
+            <!-- Model Information -->
+            <div class="card" style="margin-bottom: 30px;">
+                <h2 style="font-size: 1.5rem; margin-bottom: 20px;">🤖 AI Model Information</h2>
+                
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 30px;">
+                    <div>
+                        <h3 style="color: var(--accent-cyan); margin-bottom: 10px; font-size: 1.1rem;">Architecture</h3>
+                        <p style="color: var(--text-secondary); margin: 5px 0;">3-Layer LSTM Neural Network</p>
+                        <p style="color: var(--text-secondary); margin: 5px 0;">50 units per layer</p>
+                        <p style="color: var(--text-secondary); margin: 5px 0;">Dropout: 0.2</p>
+                    </div>
+                    
+                    <div>
+                        <h3 style="color: var(--accent-cyan); margin-bottom: 10px; font-size: 1.1rem;">Training</h3>
+                        <p style="color: var(--text-secondary); margin: 5px 0;">Optimizer: Adam</p>
+                        <p style="color: var(--text-secondary); margin: 5px 0;">Loss: MSE</p>
+                        <p style="color: var(--text-secondary); margin: 5px 0;">Epochs: 50</p>
+                    </div>
+                    
+                    <div>
+                        <h3 style="color: var(--accent-cyan); margin-bottom: 10px; font-size: 1.1rem;">Data</h3>
+                        <p style="color: var(--text-secondary); margin: 5px 0;">Start: {{ prediction.start_date }}</p>
+                        <p style="color: var(--text-secondary); margin: 5px 0;">End: {{ prediction.end_date }}</p>
+                        <p style="color: var(--text-secondary); margin: 5px 0;">Lookback: 60 days</p>
+                    </div>
+                    
+                    <div>
+                        <h3 style="color: var(--accent-cyan); margin-bottom: 10px; font-size: 1.1rem;">Performance</h3>
+                        <p style="color: var(--text-secondary); margin: 5px 0;">RMSE: ${{ prediction.rmse|floatformat:2 }}</p>
+                        <p style="color: var(--text-secondary); margin: 5px 0;">MAE: ${{ prediction.mae|floatformat:2 }}</p>
+                        <p style="color: var(--text-secondary); margin: 5px 0;">Status: Excellent</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div style="text-align: center; margin-top: 30px; display: flex; gap: 15px; justify-content: center; flex-wrap: wrap;">
+                <a href="{% url 'predictor:history' %}" class="btn btn-secondary">← Back to History</a>
+                <a href="{% url 'predictor:dashboard' %}" class="btn btn-primary">Create New Prediction</a>
+                <a href="{{ prediction.chart_image.url }}" download class="btn btn-success">📥 Download Chart</a>
+                <a href="{% url 'predictor:export_csv' pk=prediction.pk %}" class="btn btn-info">📊 Export CSV</a>
+                <button onclick="shareResult()" class="btn btn-warning">🔗 Share</button>
+            </div>
+        </main>
+    </div>
+    
+    <script>
+        function shareResult() {
+            const url = window.location.href;
+            const ticker = '{{ prediction.ticker }}';
+            const rmse = '{{ prediction.rmse|floatformat:2 }}';
+            const mae = '{{ prediction.mae|floatformat:2 }}';
+            const text = `Check out my ${ticker} prediction! RMSE: $${rmse}, MAE: $${mae}`;
+            
+            if (navigator.share) {
+                navigator.share({
+                    title: 'Crypto LSTM Prediction',
+                    text: text,
+                    url: url
+                }).catch(err => console.log('Error sharing:', err));
+            } else {
+                navigator.clipboard.writeText(url).then(() => {
+                    alert('✅ Link copied to clipboard!');
+                }).catch(err => {
+                    alert('❌ Failed to copy link');
+                });
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,622 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Datasets - Crypto LSTM</title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    <style>
+        .dashboard-layout { display: flex; min-height: 100vh; }
+        .sidebar { width: 280px; background: var(--bg-card); border-right: 1px solid var(--border-color); padding: 30px 0; position: fixed; height: 100vh; overflow-y: auto; }
+        .sidebar-header { padding: 0 30px 30px; border-bottom: 1px solid var(--border-color); }
+        .sidebar-header h2 { font-size: 1.5rem; margin-bottom: 5px; background: var(--gradient-cyber); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .sidebar-menu { padding: 20px 0; }
+        .menu-item { display: flex; align-items: center; gap: 15px; padding: 15px 30px; color: var(--text-secondary); text-decoration: none; transition: all 0.3s ease; border-left: 3px solid transparent; }
+        .menu-item:hover, .menu-item.active { background: var(--bg-hover); color: var(--accent-cyan); border-left-color: var(--accent-cyan); }
+        .main-content { flex: 1; margin-left: 280px; padding: 30px; }
+        .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px; padding-bottom: 20px; border-bottom: 1px solid var(--border-color); }
+        .user-avatar { width: 45px; height: 45px; border-radius: 50%; background: var(--gradient-cyber); display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--text-primary); }
+        .dataset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+        .dataset-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 25px; transition: all 0.3s ease; cursor: pointer; }
+        .dataset-card:hover { transform: translateY(-5px); box-shadow: var(--shadow-lg), var(--shadow-glow); border-color: var(--accent-cyan); }
+        .dataset-icon { font-size: 2.5rem; margin-bottom: 15px; }
+        .dataset-name { font-size: 1.2rem; font-weight: 600; color: var(--text-primary); margin-bottom: 10px; }
+        .dataset-info { font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 15px; }
+        
+        /* Modal Styles */
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); backdrop-filter: blur(5px); }
+        .modal.active { display: flex; align-items: center; justify-content: center; }
+        .modal-content { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 40px; max-width: 600px; width: 90%; position: relative; animation: modalSlideIn 0.3s ease; }
+        @keyframes modalSlideIn { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .modal-close { position: absolute; top: 20px; right: 20px; font-size: 2rem; color: var(--text-secondary); cursor: pointer; transition: color 0.3s; }
+        .modal-close:hover { color: var(--accent-cyan); }
+        .modal-icon { font-size: 4rem; text-align: center; margin-bottom: 20px; }
+        .modal-title { font-size: 1.8rem; font-weight: 700; color: var(--text-primary); margin-bottom: 10px; text-align: center; }
+        .modal-ticker { font-size: 1rem; color: var(--text-secondary); text-align: center; margin-bottom: 30px; }
+        .modal-details { background: var(--bg-primary); border-radius: var(--radius-md); padding: 20px; margin-bottom: 25px; }
+        .detail-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border-color); }
+        .detail-row:last-child { border-bottom: none; }
+        .detail-label { color: var(--text-secondary); font-weight: 500; }
+        .detail-value { color: var(--text-primary); font-weight: 600; }
+        .modal-actions { display: flex; gap: 15px; }
+        .modal-actions .btn { flex: 1; }
+        
+        @media (max-width: 768px) { .sidebar { display: none; } .main-content { margin-left: 0; } .modal-content { padding: 30px 20px; } }
+    </style>
+    <script src="{% static 'js/datasets.js' %}" defer></script>
+</head>
+<body>
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>🚀 CRYPTO LSTM</h2>
+                <p style="font-size: 0.85rem; color: var(--text-muted);">AI Price Prediction</p>
+            </div>
+            <nav class="sidebar-menu">
+                <a href="{% url 'predictor:dashboard' %}" class="menu-item"><span>📊</span><span>Dashboard</span></a>
+                <a href="{% url 'predictor:history' %}" class="menu-item"><span>📈</span><span>History</span></a>
+                <a href="{% url 'predictor:upload_data' %}" class="menu-item"><span>📤</span><span>Upload Data</span></a>
+                <a href="{% url 'predictor:datasets' %}" class="menu-item active"><span>💾</span><span>Datasets</span></a>
+                <a href="{% url 'predictor:logout' %}" class="menu-item"><span>🚪</span><span>Logout</span></a>
+            </nav>
+        </aside>
+        
+        <main class="main-content">
+            <div class="topbar">
+                <h1>Available Datasets</h1>
+                <div style="display: flex; align-items: center; gap: 15px;">
+                    <div class="user-avatar">{{ user.username|slice:":1"|upper }}</div>
+                    <span style="color: var(--text-primary);">{{ user.username }}</span>
+                </div>
+            </div>
+            
+            <div style="margin-bottom: 30px;">
+                <h2 style="font-size: 1.5rem; margin-bottom: 10px;">Sample Datasets</h2>
+                <p style="color: var(--text-secondary);">Pre-loaded cryptocurrency datasets for quick testing</p>
+            </div>
+            
+            <div class="dataset-grid">
+                <!-- Top Cryptocurrencies -->
+                <div class="dataset-card" onclick="openModal('Bitcoin', 'BTC-USD', '₿', 'Layer 1 Blockchain', 'Proof of Work', '21M BTC', 'Live')">
+                    <div class="dataset-icon">₿</div>
+                    <div class="dataset-name">Bitcoin (BTC-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Real-time data</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card" onclick="openModal('Ethereum', 'ETH-USD', 'Ξ', 'Layer 1 Blockchain', 'Proof of Stake', 'Unlimited', 'Live')">
+                    <div class="dataset-icon">Ξ</div>
+                    <div class="dataset-name">Ethereum (ETH-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Real-time data</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card" onclick="openModal('Binance Coin', 'BNB-USD', '💰', 'Exchange Token', 'BNB Chain', '200M BNB', 'Live')">
+                    <div class="dataset-icon">💰</div>
+                    <div class="dataset-name">Binance Coin (BNB-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Real-time data</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card" onclick="openModal('Ripple', 'XRP-USD', '🌊', 'Payment Network', 'Consensus Protocol', '100B XRP', 'Live')">
+                    <div class="dataset-icon">🌊</div>
+                    <div class="dataset-name">Ripple (XRP-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Real-time data</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card" onclick="openModal('Cardano', 'ADA-USD', '🔷', 'Layer 1 Blockchain', 'Proof of Stake', '45B ADA', 'Live')">
+                    <div class="dataset-icon">🔷</div>
+                    <div class="dataset-name">Cardano (ADA-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Real-time data</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card" onclick="openModal('Solana', 'SOL-USD', '☀️', 'Layer 1 Blockchain', 'Proof of History', 'Unlimited', 'Live')">
+                    <div class="dataset-icon">☀️</div>
+                    <div class="dataset-name">Solana (SOL-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Real-time data</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card" onclick="openModal('Dogecoin', 'DOGE-USD', '🐕', 'Meme Coin', 'Proof of Work', 'Unlimited', 'Live')">
+                    <div class="dataset-icon">🐕</div>
+                    <div class="dataset-name">Dogecoin (DOGE-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Real-time data</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card" onclick="openModal('Polkadot', 'DOT-USD', '🔴', 'Layer 0 Blockchain', 'Nominated PoS', '1.2B DOT', 'Live')">
+                    <div class="dataset-icon">🔴</div>
+                    <div class="dataset-name">Polkadot (DOT-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Real-time data</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card" onclick="openModal('Polygon', 'MATIC-USD', '🟣', 'Layer 2 Scaling', 'Proof of Stake', '10B MATIC', 'Live')">
+                    <div class="dataset-icon">🟣</div>
+                    <div class="dataset-name">Polygon (MATIC-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Real-time data</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <!-- DeFi Tokens -->
+                <div class="dataset-card" onclick="openModal('Aave', 'AAVE-USD', '💎', 'DeFi Protocol', 'Lending Platform', '16M AAVE', 'Available')">
+                    <div class="dataset-icon">💎</div>
+                    <div class="dataset-name">Aave (AAVE-USD)</div>
+                    <div class="dataset-info">95 records • Historical data</div>
+                    <div class="badge badge-success">Available</div>
+                </div>
+                
+                <div class="dataset-card" onclick="openModal('Uniswap', 'UNI-USD', '🦄', 'DeFi Protocol', 'DEX Platform', '1B UNI', 'Live')">
+                    <div class="dataset-icon">🦄</div>
+                    <div class="dataset-name">Uniswap (UNI-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Real-time data</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card" onclick="openModal('Chainlink', 'LINK-USD', '🔗', 'Oracle Network', 'Decentralized Oracle', '1B LINK', 'Live')">
+                    <div class="dataset-icon">🔗</div>
+                    <div class="dataset-name">Chainlink (LINK-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Real-time data</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card" onclick="openModal('Cosmos', 'ATOM-USD', '⚛️', 'Layer 0 Blockchain', 'Tendermint BFT', 'Unlimited', 'Live')">
+                    <div class="dataset-icon">⚛️</div>
+                    <div class="dataset-name">Cosmos (ATOM-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Real-time data</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card" onclick="openModal('Litecoin', 'LTC-USD', '🔵', 'Layer 1 Blockchain', 'Proof of Work', '84M LTC', 'Live')">
+                    <div class="dataset-icon">🔵</div>
+                    <div class="dataset-name">Litecoin (LTC-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Real-time data</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card" onclick="openModal('Avalanche', 'AVAX-USD', '❄️', 'Layer 1 Blockchain', 'Avalanche Consensus', '720M AVAX', 'Live')">
+                    <div class="dataset-icon">❄️</div>
+                    <div class="dataset-name">Avalanche (AVAX-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Real-time data</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <!-- Stablecoins -->
+                <div class="dataset-card" onclick="openModal('Tether', 'USDT-USD', '💵', 'Stablecoin', 'Fiat-Backed', 'Variable', 'Stable')">
+                    <div class="dataset-icon">💵</div>
+                    <div class="dataset-name">Tether (USDT-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Stablecoin</div>
+                    <div class="badge badge-success">Stable</div>
+                </div>
+                
+                <div class="dataset-card" onclick="openModal('USD Coin', 'USDC-USD', '💲', 'Stablecoin', 'Fiat-Backed', 'Variable', 'Stable')">
+                    <div class="dataset-icon">💲</div>
+                    <div class="dataset-name">USD Coin (USDC-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Stablecoin</div>
+                    <div class="badge badge-success">Stable</div>
+                </div>
+                
+                <!-- More Popular Coins -->
+                <div class="dataset-card">
+                    <div class="dataset-icon">🌐</div>
+                    <div class="dataset-name">Stellar (XLM-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Real-time data</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">🔶</div>
+                    <div class="dataset-name">Monero (XMR-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Real-time data</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">💠</div>
+                    <div class="dataset-name">EOS (EOS-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Real-time data</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">🎯</div>
+                    <div class="dataset-name">Tron (TRX-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Real-time data</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">🟢</div>
+                    <div class="dataset-name">Tezos (XTZ-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Real-time data</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">🔸</div>
+                    <div class="dataset-name">VeChain (VET-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Real-time data</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">🌟</div>
+                    <div class="dataset-name">Algorand (ALGO-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Real-time data</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <!-- Layer 2 & Scaling Solutions -->
+                <div class="dataset-card">
+                    <div class="dataset-icon">🔺</div>
+                    <div class="dataset-name">Arbitrum (ARB-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Layer 2</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">🔴</div>
+                    <div class="dataset-name">Optimism (OP-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Layer 2</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <!-- Meme Coins -->
+                <div class="dataset-card">
+                    <div class="dataset-icon">🐸</div>
+                    <div class="dataset-name">Pepe (PEPE-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Meme Coin</div>
+                    <div class="badge badge-warning">Volatile</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">🐕‍🦺</div>
+                    <div class="dataset-name">Shiba Inu (SHIB-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Meme Coin</div>
+                    <div class="badge badge-warning">Volatile</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">🌙</div>
+                    <div class="dataset-name">Floki Inu (FLOKI-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Meme Coin</div>
+                    <div class="badge badge-warning">Volatile</div>
+                </div>
+                
+                <!-- Gaming & Metaverse -->
+                <div class="dataset-card">
+                    <div class="dataset-icon">🎮</div>
+                    <div class="dataset-name">Axie Infinity (AXS-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Gaming</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">🏝️</div>
+                    <div class="dataset-name">The Sandbox (SAND-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Metaverse</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">🌍</div>
+                    <div class="dataset-name">Decentraland (MANA-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Metaverse</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">🎯</div>
+                    <div class="dataset-name">Gala (GALA-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Gaming</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">🎲</div>
+                    <div class="dataset-name">Enjin Coin (ENJ-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Gaming NFT</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <!-- AI & Data Tokens -->
+                <div class="dataset-card">
+                    <div class="dataset-icon">🤖</div>
+                    <div class="dataset-name">Fetch.ai (FET-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • AI Token</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">🧠</div>
+                    <div class="dataset-name">SingularityNET (AGIX-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • AI Token</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">🔮</div>
+                    <div class="dataset-name">Ocean Protocol (OCEAN-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Data Token</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">📊</div>
+                    <div class="dataset-name">The Graph (GRT-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Indexing</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <!-- Privacy Coins -->
+                <div class="dataset-card">
+                    <div class="dataset-icon">🔐</div>
+                    <div class="dataset-name">Zcash (ZEC-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Privacy</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">🛡️</div>
+                    <div class="dataset-name">Dash (DASH-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Privacy</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <!-- Exchange Tokens -->
+                <div class="dataset-card">
+                    <div class="dataset-icon">🔷</div>
+                    <div class="dataset-name">Crypto.com Coin (CRO-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Exchange</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">🟦</div>
+                    <div class="dataset-name">FTX Token (FTT-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Exchange</div>
+                    <div class="badge badge-danger">Delisted</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">🔶</div>
+                    <div class="dataset-name">OKB (OKB-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Exchange</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <!-- DeFi Protocols -->
+                <div class="dataset-card">
+                    <div class="dataset-icon">🥞</div>
+                    <div class="dataset-name">PancakeSwap (CAKE-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • DEX</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">🌊</div>
+                    <div class="dataset-name">SushiSwap (SUSHI-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • DEX</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">⚡</div>
+                    <div class="dataset-name">Curve DAO (CRV-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • DeFi</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">🔄</div>
+                    <div class="dataset-name">1inch (1INCH-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • DEX Aggregator</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">💰</div>
+                    <div class="dataset-name">Maker (MKR-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • DeFi</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">🏦</div>
+                    <div class="dataset-name">Compound (COMP-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Lending</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <!-- Newer Layer 1s -->
+                <div class="dataset-card">
+                    <div class="dataset-icon">🌐</div>
+                    <div class="dataset-name">Aptos (APT-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Layer 1</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">💎</div>
+                    <div class="dataset-name">Sui (SUI-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Layer 1</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">🔥</div>
+                    <div class="dataset-name">Near Protocol (NEAR-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Layer 1</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">🌟</div>
+                    <div class="dataset-name">Hedera (HBAR-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Hashgraph</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">🔷</div>
+                    <div class="dataset-name">Internet Computer (ICP-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Layer 1</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <!-- Oracles & Infrastructure -->
+                <div class="dataset-card">
+                    <div class="dataset-icon">🔗</div>
+                    <div class="dataset-name">Band Protocol (BAND-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Oracle</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">📡</div>
+                    <div class="dataset-name">Filecoin (FIL-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Storage</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">💾</div>
+                    <div class="dataset-name">Arweave (AR-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Storage</div>
+                    <div class="badge badge-info">Live</div>
+                </div>
+                
+                <!-- More Stablecoins -->
+                <div class="dataset-card">
+                    <div class="dataset-icon">💵</div>
+                    <div class="dataset-name">Dai (DAI-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Stablecoin</div>
+                    <div class="badge badge-success">Stable</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">💲</div>
+                    <div class="dataset-name">TrueUSD (TUSD-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Stablecoin</div>
+                    <div class="badge badge-success">Stable</div>
+                </div>
+                
+                <div class="dataset-card">
+                    <div class="dataset-icon">💰</div>
+                    <div class="dataset-name">Pax Dollar (USDP-USD)</div>
+                    <div class="dataset-info">Yahoo Finance • Stablecoin</div>
+                    <div class="badge badge-success">Stable</div>
+                </div>
+            </div>
+            
+            <div style="margin-top: 50px;">
+                <h2 style="font-size: 1.5rem; margin-bottom: 10px;">Upload Custom Dataset</h2>
+                <p style="color: var(--text-secondary); margin-bottom: 20px;">Upload your own CSV file for analysis</p>
+                <a href="{% url 'predictor:upload_data' %}" class="btn btn-primary">Upload Dataset</a>
+            </div>
+        </main>
+    </div>
+    
+    <!-- Dataset Detail Modal -->
+    <div id="datasetModal" class="modal">
+        <div class="modal-content">
+            <span class="modal-close" onclick="closeModal()">&times;</span>
+            <div class="modal-icon" id="modalIcon">₿</div>
+            <h2 class="modal-title" id="modalTitle">Bitcoin</h2>
+            <p class="modal-ticker" id="modalTicker">BTC-USD</p>
+            
+            <div class="modal-details">
+                <div class="detail-row">
+                    <span class="detail-label">Category</span>
+                    <span class="detail-value" id="modalCategory">Layer 1 Blockchain</span>
+                </div>
+                <div class="detail-row">
+                    <span class="detail-label">Consensus</span>
+                    <span class="detail-value" id="modalConsensus">Proof of Work</span>
+                </div>
+                <div class="detail-row">
+                    <span class="detail-label">Max Supply</span>
+                    <span class="detail-value" id="modalSupply">21M BTC</span>
+                </div>
+                <div class="detail-row">
+                    <span class="detail-label">Data Source</span>
+                    <span class="detail-value">Yahoo Finance</span>
+                </div>
+                <div class="detail-row">
+                    <span class="detail-label">Status</span>
+                    <span class="detail-value" id="modalStatus">Live</span>
+                </div>
+            </div>
+            
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeModal()">Close</button>
+                <button class="btn btn-primary" onclick="useDataset()">🚀 Use This Dataset</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Hidden input for dashboard URL -->
+    <input type="hidden" id="dashboardUrl" value="{% url 'predictor:dashboard' %}">
+    
+    <script src="{% static 'js/datasets.js' %}" defer></script>
+    <script>
+        // Backup inline function in case external JS fails
+        if (typeof useDataset === 'undefined') {
+            function useDataset() {
+                const dashboardUrl = document.getElementById('dashboardUrl').value;
+                const ticker = window.currentTicker || '';
+                if (ticker) {
+                    window.location.href = dashboardUrl + '?ticker=' + ticker;
+                } else {
+                    alert('⚠️ Please select a cryptocurrency first');
+                }
+            }
+        }
+        
+        // Debug log
+        console.log('Datasets page loaded. Dashboard URL:', document.getElementById('dashboardUrl')?.value);
+    </script>
+</body>
+</html>
+        let currentTicker = '';
+        
+        function openModal(name, ticker, icon, category, consensus, supply, status) {
+            currentTicker = ticker;
+            document.getElementById('modalIcon').textContent = icon;
+            document.getElementById('modalTitle').textContent = name;
+            document.getElementById('modalTicker').textContent = ticker;
+            document.getElementById('modalCategory').textContent = category;
+            document.getElementById('modalConsensus').textContent = consensus;
+            document.getElementById('modalSupply').textContent = supply;
+            document.getElementById('modalStatus').textContent = status;
+            document.getElementById('datasetModal').classList.add('active');
+        }
+        
+        function closeModal() {
+            document.getElementById('datasetModal').classList.remove('active');
+        }
+        
+        function useDatasset() {
+            window.location.href = '{% url "predictor:dashboard" %}?ticker=' + currentTicker;
+        }
+        
+        // Close modal on outside click
+        window.onclick = function(event) {
+            const modal = document.getElementById('datasetModal');
+            if (event.target == modal) {
+                closeModal();
+            }
+        }
+        
+        // Close modal on ESC key
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                closeModal();
+            }
+        });
+    </script>
+</body>
+</html>
